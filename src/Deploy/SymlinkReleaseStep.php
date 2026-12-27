@@ -41,6 +41,9 @@ final class SymlinkReleaseStep implements RollbackableStepInterface
         return $this->stepName;
     }
 
+    /**
+     * Switches the release symlink atomically to `$releaseTarget` while recording the previous link.
+     */
     public function run(): void
     {
         if (!is_dir($this->releaseTarget)) {
@@ -60,6 +63,9 @@ final class SymlinkReleaseStep implements RollbackableStepInterface
         self::atomicSwitch($this->linkPath, $this->releaseTarget);
     }
 
+    /**
+     * Restores the previous release symlink target or removes the newly created symlink.
+     */
     public function rollback(): void
     {
         if ($this->hadPreviousLink && $this->previousTarget !== null) {
