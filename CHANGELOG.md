@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/getmilpa/ops/compare/v0.4.0...v0.5.0) (2026-12-27)
+
+
+### Features
+
+* **deploy:** add DeployBridge, HTTP/process post-restart probes, and atomic symlink rollback ([bd35dd8](https://github.com/getmilpa/ops/commit/bd35dd895a3a3ec08ae03d70b7c028f75db4cdf7))
+
 ## [0.4.0](https://github.com/getmilpa/ops/compare/v0.3.2...v0.4.0) (2026-12-27)
 
 
