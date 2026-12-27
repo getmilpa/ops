@@ -33,9 +33,13 @@ final class DeployReport implements ReportInterface
         return $this->results;
     }
 
-    /** True cuando algún paso del despliegue falló. */
+    /** True when any deploy step failed, or when zero steps ran (an empty deploy is never healthy). */
     public function hasFindings(): bool
     {
+        if ($this->results === []) {
+            return true;
+        }
+
         foreach ($this->results as $r) {
             if (!$r->ok) {
                 return true;
