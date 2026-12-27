@@ -48,6 +48,9 @@ final class ProcessPostRestartProbe implements PostRestartProbeInterface
         return $this->probeName;
     }
 
+    /**
+     * Executes the configured post-restart verification command and throws on non-zero exit.
+     */
     public function verify(): void
     {
         $descriptors = [

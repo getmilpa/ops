@@ -53,11 +53,17 @@ final class HttpPostRestartProbe implements PostRestartProbeInterface
         $this->request = $request ?? self::streamRequest(...);
     }
 
+    /**
+     * Returns the stable probe identifier for GET/HEAD/synthetic verification.
+     */
     public function name(): string
     {
         return 'http_get_head_synthetic';
     }
 
+    /**
+     * Verifies GET, HEAD (empty body), and optional synthetic read responses against `$baseUrl`.
+     */
     public function verify(): void
     {
         $origin = rtrim(trim($this->baseUrl), '/');
