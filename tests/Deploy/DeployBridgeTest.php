@@ -209,4 +209,86 @@ final class DeployBridgeTest extends TestCase
         self::assertInstanceOf(\RuntimeException::class, $procError);
         self::assertStringContainsString('broken boot', $procError->getMessage());
     }
+
+    public function testValidationAndEdgeBranchesAcrossProbesSymlinkAndBridge(): void
+    {
+        // HttpPostRestartProbe constructor and GET/synthetic error branches.
+        foreach ([
+            static fn () => new HttpPostRestartProbe('ftp://invalid'),
+            static fn () => new HttpPostRestartProbe('http://127.0.0.1:8080', timeoutSeconds: 0),
+            fn () => new ProcessPostRestartProbe('', ['php'], $this->root),
+            fn () => new ProcessPostRestartProbe('p', [], $this->root),
+            fn () => new ProcessPostRestartProbe('p', ['php'], $this->root . '/missing-dir'),
+            fn () => new SymlinkReleaseStep('', $this->root . '/releases/r1'),
+        ] as $invalid) {
+            $caught = null;
+            try {
+                $invalid();
+            } catch (\InvalidArgumentException $e) {
+                $caught = $e;
+            }
+            self::assertInstanceOf(\InvalidArgumentException::class, $caught);
+        }
+
+        // GET failure, synthetic status failure, synthetic marker failure, and GET marker failure.
+        foreach ([
+            new HttpPostRestartProbe('http://127.0.0.1:8080', request: static fn (): array => ['status' => 500, 'body' => '']),
+            new HttpPostRestartProbe('http://127.0.0.1:8080', syntheticPath: '/check', request: static fn (string $m, string $u): array => str_ends_with($u, '/check') ? ['status' => 503, 'body' => ''] : ['status' => 200, 'body' => '']),
+            new HttpPostRestartProbe('http://127.0.0.1:8080', syntheticPath: '/check', expectedContains: 'EXPECTED', request: static fn (string $m, string $u): array => str_ends_with($u, '/check') ? ['status' => 200, 'body' => 'nope'] : ['status' => 200, 'body' => '']),
+            new HttpPostRestartProbe('http://127.0.0.1:8080', expectedContains: 'EXPECTED', request: static fn (string $m): array => $m === 'HEAD' ? ['status' => 200, 'body' => ''] : ['status' => 200, 'body' => 'wrong']),
+        ] as $failingProbe) {
+            $caught = null;
+            try {
+                $failingProbe->verify();
+            } catch (\RuntimeException $e) {
+                $caught = $e;
+            }
+            self::assertInstanceOf(\RuntimeException::class, $caught);
+        }
+
+        // SymlinkReleaseStep: fresh link creation + rollback removes link; non-symlink path and missing target fail.
+        $freshLink = $this->root . '/fresh-current';
+        $step = new SymlinkReleaseStep($freshLink, $this->root . '/releases/r2');
+        $step->run();
+        self::assertSame($this->root . '/releases/r2', readlink($freshLink));
+        $step->rollback();
+        self::assertFalse(is_link($freshLink));
+
+        $regularFile = $this->root . '/regular-file';
+        file_put_contents($regularFile, 'not a symlink');
+        foreach ([
+            new SymlinkReleaseStep($this->root . '/x', $this->root . '/missing-release'),
+            new SymlinkReleaseStep($regularFile, $this->root . '/releases/r1'),
+        ] as $badStep) {
+            $caught = null;
+            try {
+                $badStep->run();
+            } catch (\RuntimeException $e) {
+                $caught = $e;
+            }
+            self::assertInstanceOf(\RuntimeException::class, $caught);
+        }
+
+        // DeployBridge validation branches: TTL bounds, missing lockfile, missing/malformed/non-array plan JSON.
+        $bridge = new DeployBridge(new LocalFrictionLog($this->root . '/var/friction.jsonl'));
+        $malformed = $this->root . '/bad.json';
+        $scalar = $this->root . '/scalar.json';
+        file_put_contents($malformed, '{invalid');
+        file_put_contents($scalar, '"just-a-string"');
+        foreach ([
+            fn () => $bridge->plan(DeployProfile::VpsCaddy, 't', $this->root, 'a.example', str_repeat('a', 64), ttlSeconds: 10),
+            fn () => $bridge->plan(DeployProfile::VpsCaddy, 't', $this->root, 'a.example', str_repeat('a', 64), lockPath: $this->root . '/no.lock'),
+            fn () => $bridge->loadPlan($this->root . '/missing-plan.json'),
+            static fn () => $bridge->loadPlan($malformed),
+            static fn () => $bridge->loadPlan($scalar),
+        ] as $badCall) {
+            $caught = null;
+            try {
+                $badCall();
+            } catch (\InvalidArgumentException $e) {
+                $caught = $e;
+            }
+            self::assertInstanceOf(\InvalidArgumentException::class, $caught);
+        }
+    }
 }
