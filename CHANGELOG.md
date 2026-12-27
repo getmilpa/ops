@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/getmilpa/ops/compare/v0.3.2...v0.4.0) (2026-12-27)
+
+
+### Features
+
+* **deploy:** add verified deploy plans, profiles, rollback, and local friction telemetry ([624d76b](https://github.com/getmilpa/ops/commit/624d76bbc5138034a2a013b13c181d0dcf704daa))
+
 ## [0.3.2](https://github.com/getmilpa/ops/compare/v0.3.1...v0.3.2) (2026-09-09)
 
 
